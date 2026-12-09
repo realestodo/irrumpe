@@ -60,54 +60,23 @@ Componer solo desde uno de estos insumos: un brief explícito aprobado por el us
 el contenido, la jerarquía y las restricciones visuales. Si falta una decisión que cambia el
 concepto o el sistema visual, pedirla; esta skill no origina dirección creativa autónoma.
 
-El backend aplica el contrato de escritura de la dimensión (para `component`, los cuatro campos
-obligatorios, rechazados como `invalid_argument` con el `field` que falta) y el control de revisión
-del documento, pero no valida la estructura Konva: esa validación la hace el editor al cargar. Un
-documento malformado se guarda sin error de API y el editor lo bloquea al abrirlo. Por eso la
-verificación previa con `tools/validar_design_document.py` es obligatoria en cada upsert de diseño,
-plantilla o componente.
+Consulta `list_brand_center_dimensions` para obtener el contrato de escritura. Pasa a
+`design_document_validate` los mismos argumentos planos que usarás para guardar, incluidos
+`brand_id`, `dimension_key`, `title` y `typed_payload`. Diseño y plantilla llevan
+`typed_payload.design_document`. Para componentes incluye `component_document`, `root_layer_id`
+(el ID de un frame de la primera página), `snapshot_hash` (identificador de esta versión) y
+`duration_seconds` (duración positiva). Conserva los campos opcionales de la operación.
 
-**Resolución de la herramienta:** usar una ruta de paquete que el host exponga. En Claude Code la
-raíz instalada es `${CLAUDE_PLUGIN_ROOT}`, así que la herramienta es
-`${CLAUDE_PLUGIN_ROOT}/tools/validar_design_document.py`. Si el host no expone esa variable pero sí
-la ruta de `SKILL.md` y permite ejecución local, comprobar `../../tools/validar_design_document.py`
-desde esa skill y convertirla a ruta absoluta antes de ejecutar. No buscar `tools/` en el workspace
-del usuario ni suponer otra variable de entorno. Si el host no expone una ruta ejecutable o el
-archivo no existe, no hacer el upsert: pedir validación por una superficie nativa o una validación
-MCP que el runtime confirme equivalente.
-
-**Flujo:** validar el documento con la herramienta; ella devuelve `upsert_arguments`; pasar ese
-objeto **tal cual** como argumentos de `brand_center_item_upsert`. Armar la envoltura a mano está
-prohibido.
-
-**Componente:** ejecutar la herramienta con `--dimension-key component`. La raíz es el único frame
-de primer nivel de la primera página, o el que indique `--root-layer-id`; `snapshot_hash` lo genera
-la herramienta a partir del contenido del documento (o `--snapshot-hash`); `duration_seconds` sale
-de `--duration-seconds`, de la duración de la primera página o, si no hay, de los 5 s del editor.
-Una raíz ambigua, una raíz que no es frame o una duración no positiva se reportan como error y no
-se emiten `upsert_arguments`.
-
-Los argumentos del tool son **planos** (sin objeto `payload` envolvente):
-
-```jsonc
-brand_center_item_upsert({
-  brand_id,
-  dimension_key: "design",              // o "template" o "component"
-  title,
-  item_key: "design-<slug>-pNN",        // crear: item_key nuevo, sin brand_center_item_id
-  brand_center_item_id: "<uuid>",       // editar: fuerza la actualización del item existente
-  expected_document_revision: "<uuid>", // editar: revisión vigente del documento
-  typed_payload: { /* lo arma la herramienta */ }
-})
-```
+Corrige los errores en las rutas indicadas y vuelve a validar. Revisa las advertencias de tipografía,
+medios y composición. Con `valid: true`, pasa `upsert_arguments` sin cambios a
+`brand_center_item_upsert`. El guardado comprueba el documento por su cuenta.
 
 Reglas:
 - La respuesta NO devuelve el `typed_payload`; confírmalo con `get_brand_center_item_detail`.
 - **Crear:** `item_key` nuevo, sin `brand_center_item_id`.
 - **Editar:** lee el documento actual con `get_brand_center_item_detail`, modifica y re-sube **con el
   `brand_center_item_id` explícito** y con `expected_document_revision` igual al
-  `typed_payload.document_revision` que devolvió esa lectura (pásalo a la herramienta con
-  `--expected-document-revision`). Sin ese id, un `item_key` existente puede preservar el diseño
+  `typed_payload.document_revision` que devolvió esa lectura. Sin ese id, un `item_key` existente puede preservar el diseño
   guardado en lugar de reemplazarlo. Sin revisión, el reemplazo se rechaza (`invalid_argument`,
   `field: expected_document_revision`); con una revisión vencida responde `conflict`: relee y
   reintenta con la revisión nueva.
@@ -121,7 +90,6 @@ Reglas:
   se pisan (`LAYOUT_TEXT_OVERLAP`, con alturas estimadas) y texto de bajo contraste contra el fondo
   sólido que tiene debajo (`LAYOUT_LOW_CONTRAST`). Son advertencias: corrige cada una o justifícala
   ante el usuario como decisión de diseño (badges rotados y fondos full-bleed ya están exentos).
-  `--no-layout-lint` las silencia cuando el encargo las acepta de forma explícita.
 - **Gotcha de autoguardado:** si el editor está abierto en ese item, su autoguardado pisa el upsert.
   Re-sube con el editor cerrado en ese item.
 - Handoff al usuario: un diseño o plantilla se abre en
