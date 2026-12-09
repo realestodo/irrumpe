@@ -32,10 +32,8 @@ identificadores del formato, no se traducen). El contrato de carga y la subida d
 }
 ```
 
-JSON plano, sin CRDT: el autoguardado del editor reemplaza el `typed_payload` completo. El backend
-valida solo que sea un objeto JSON; la estructura Konva la valida el editor al cargar
-(`parseEditorDocument`). `tools/validar_design_document.py` espeja exactamente esas reglas y arma
-los `upsert_arguments`.
+El documento es JSON plano. `design_document_validate` aplica el contrato de guardado del
+editor y devuelve los argumentos que recibe `brand_center_item_upsert`.
 
 ## 2. EditorDocument
 
@@ -135,16 +133,14 @@ elegida (p. ej. `"\"polymath-display\", sans-serif"`). No uses el nombre para mo
 la familia suelta (`"polymath-display"`): la fuente se registra con su stack y una familia suelta no
 tiene fallback genérico. Las pilas del sistema del editor (`system-ui, sans-serif`, `Georgia, serif`,
 `Arial, sans-serif`, `Courier New, monospace`) y la pila por defecto (`Geist Mono, monospace`) también
-son válidas. El validador rechaza cualquier otra `fontFamily` de texto o de run que no termine en una
-familia genérica sin comillas (`sans-serif`, `serif`, `monospace`, `cursive`, `fantasy`, `system-ui`).
+son válidas. Revisa las advertencias de registro y de stack del validador antes de guardar.
 
 **Peso (`fontWeight`).** Es un número de 100 a 900 en pasos de 100 (`100, 200, … 900`) y es el peso
 que dibuja el editor. Escríbelo siempre junto con `fontStyle`, su espejo legado: `"bold"` cuando el
 peso es ≥ 600 (`"italic bold"` si la capa también es cursiva); `"normal"` o `"italic"` por debajo.
 Escribe siempre el número (`fontWeight: 900`). La API tolera en el guardado la forma textual legada
-exacta (`"100"` a `"900"`), que el editor también lee como número, pero el skill nunca la escribe: el
-validador la marca para que la conviertas a número. Nunca escribas `fontStyle` numérico (`"900"`): el
-editor lo lee, pero no debe escribirse. Elige sólo pesos que la familia de la marca tiene de verdad:
+exacta (`"100"` a `"900"`). Al escribir un texto nuevo usa un peso numérico y un estilo de
+palabras clave. Elige sólo los pesos que la familia de la marca tiene de verdad:
 `list_brand_fonts` devuelve por familia su `variations` tal cual (p. ej. `n5`, `n7`, `n9` en Adobe
 Fonts, donde el número es el peso) y su `source`. Un peso que la familia no tiene se dibuja con la
 cara más cercana según la coincidencia CSS, no con el pedido; no lo inventes.
@@ -299,21 +295,11 @@ ese run; `runs` que no es arreglo o trae rangos inválidos → se descartan todo
 uniforme); `video.loop`/`muted` faltantes → `true`; `animation` inválida → descartada; campos
 `LayerStyle` inválidos → descartados uno a uno.
 
-Al guardar, la API y el validador son más estrictos que el lector. La API acepta `fontWeight` (de la
-capa o de un run) como número 100–900 o como la cadena exacta `"100"` a `"900"`. Cualquier otro valor
-(por ejemplo `"bold"`, `950`, `"heavy"` o una cadena con espacios como `" 900"`) se rechaza con
-`design_document_not_canonical` en `/pages/<i>/layers/<j>/fontWeight`, regla `enum`. La API también
-rechaza `runs` que no sea un arreglo. Antes del upsert, `tools/validar_design_document.py` rechaza
-además cualquier `fontWeight` de texto, aunque la API lo tolere (el mensaje indica convertirlo a
-número), un `fontStyle` numérico y un `fontStyle` que no coincide con `fontWeight` (negrita sólo si
-el peso es ≥ 600; la cursiva se conserva). Un documento
-legado con sólo `fontStyle` de palabras clave, sin `fontWeight`, sigue siendo válido: no lo rechaces,
-pero al reescribirlo escribe también `fontWeight`.
-
-La herramienta `tools/validar_design_document.py` espeja estas reglas y además **advierte** (sin
-rechazar) cuando un chart tiene todos sus valores ≤ 0, un `src` usa `media://` o un esquema distinto
-de `https://`/`data:`, o una `fontFamily` de chart sin familia genérica final. Una `fontFamily` de
-texto o de run sin familia genérica final no es advertencia: el validador la rechaza (ver `### text`).
+El contrato de guardado acepta `fontWeight` numérico de 100 a 900 en centenas y las
+cadenas exactas equivalentes de documentos existentes. Un peso fuera del conjunto o unos
+`runs` que no sean un arreglo requieren corregir la ruta indicada en `errors`.
+Llama a `design_document_validate`. Revisa los avisos de geometría, legibilidad,
+fuentes y medios. Pasa `upsert_arguments` al guardado cuando `valid` sea verdadero.
 
 ## 8. Recetas de elementos nativos
 

@@ -45,7 +45,7 @@ Codex. No sustituyen las URL externas de soporte, privacidad o términos.
 
 ## Estado de publicación
 
-Versión del paquete: `1.3.0`.
+Versión del paquete: `1.3.1`.
 
 Validación local en Claude Code: `claude plugin validate --strict <ruta-del-paquete>`.
 Cuando el paquete se valida desde su propio directorio, ese comando valida primero

@@ -1,6 +1,6 @@
 {
   "name": "irrumpe-os",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Operador de Irrumpe para Codex: contenido, diseño, Brand Center, Pulso, campañas, proyectos, tareas y onboarding de marca vía MCP.",
   "author": {
     "name": "Irrumpe",
@@ -21,7 +21,7 @@
     "projects",
     "tasks"
   ],
-  "skills": "./skills/",
+  "skills": "./.codex-skills/",
   "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "Irrumpe OS",

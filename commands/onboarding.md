@@ -6,7 +6,7 @@ description: "Onboarding conversacional de marca en Irrumpe: cuestionario de 6 e
 
 Entrada del usuario (nombre de marca, opcional): $ARGUMENTS
 
-Activa la skill `brand-onboarding`. Conserva el nombre aportado como contexto
+Activa la skill `irrumpe:brand-onboarding` que proporciona el servidor MCP de Irrumpe. Conserva el nombre aportado como contexto
 de resolución, pero no asumas una marca ni repliques la lógica de entrevista,
 validación, reanudación o envío: la skill y su referencia son la única fuente
 del contrato. Si el MCP no expone las lecturas necesarias o devuelve un error,

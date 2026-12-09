@@ -33,7 +33,7 @@ Al comenzar una sesión o después de reautenticar:
    capacidad (`can_view`, `can_edit`, `can_manage_settings`, `can_manage_brand_center`,
    `can_manage_billing`, …). Con varias marcas y un encargo ambiguo, preguntar en lugar de asumir.
 3. Para una operación de cuenta o notificaciones sin marca, omitir la resolución de `brand_id`.
-4. El onboarding carga `brand-onboarding`; esa skill confirma su propio contrato antes de iniciar,
+4. El onboarding carga la guía `brand-onboarding` del mismo servidor MCP; esa skill confirma su propio contrato antes de iniciar,
    guardar o enviar una ficha.
 
 ## Mapa de ruteo
@@ -48,7 +48,7 @@ Lee la reference del dominio ANTES de operar en él; ahí viven los contratos co
 | Campañas Google Ads | `list_brand_ads_*`, escrituras tipadas `ads_*`, `ads_campaign_keyword_match_type_set`, `ads_action_approve` | `references/ads.md` |
 | Métricas de Pulso | `get_brand_performance_availability`, `get_brand_performance_dashboard`, `list_brand_metric_snapshots`, `list_brand_metric_timeseries` | `references/pulso-metricas.md` |
 | Proyectos, tareas, asignaciones, estados, aprobaciones | `list_brand_projects`, `project_update`, `list_brand_tasks`, `task_update`, `task_status_set`, `replace_task_assignees`, `apply_status_transition`, `set_content_status` | `references/proyectos-tareas-estados.md` |
-| Onboarding de marca | — | Cargar la skill `brand-onboarding`; ella es dueña del contrato, los guardrails y la referencia del flujo. |
+| Onboarding de marca | — | Cargar `brand-onboarding` desde el catálogo de skills del mismo servidor MCP; ella es dueña del contrato, los guardrails y la referencia del flujo. |
 | Equipo de la marca | `list_brand_team` | — (contrato simple, usar directo). Las notificaciones no forman parte de la superficie pública del MCP. |
 
 ## Guardrails duros
@@ -66,16 +66,9 @@ Reglas que ninguna reference relaja:
    explícito aprobado por el usuario, un diseño existente o un template. Cuando falten concepto,
    jerarquía, contenido o formato, pedirlos antes de componer; no inventar una campaña ni un sistema
    visual.
-4. **Diseño: validador obligatorio cuando el host lo puede ejecutar.** Resolver
-   `tools/validar_design_document.py` sólo desde una raíz instalada que el host exponga. En Claude
-   Code, la raíz instalada es `${CLAUDE_PLUGIN_ROOT}` y la herramienta vive en
-   `${CLAUDE_PLUGIN_ROOT}/tools/validar_design_document.py`. Si el host no expone esa variable pero
-   da una ruta de la skill y acceso local, verificar que `../../tools/validar_design_document.py`
-   exista desde `SKILL.md`, convertirla a ruta absoluta y ejecutarla; nunca buscar `tools/` desde el
-   workspace del usuario. Si el host no expone ejecución local o la ruta no existe, no afirmar una
-   validación ni hacer un upsert de diseño, plantilla o componente: explicar que hace falta el
-   validador empaquetado o una validación equivalente confirmada por el MCP. El upsert usa el `upsert_arguments` devuelto tal
-   cual. Armar el `typed_payload` a mano está prohibido.
+4. **Validación de diseño.** Llama a `design_document_validate` con los argumentos planos del guardado.
+   Corrige los errores y revisa las advertencias. Con `valid: true`, pasa los `upsert_arguments`
+   devueltos sin cambios a `brand_center_item_upsert`.
 5. **Ads: `dry_run` explícito, confirmación y estado real.** `dry_run: true` no despacha al provider,
    pero puede crear una acción en Irrumpe; obtener confirmación antes de usarlo. Una solicitud real
    requiere además `dry_run: false`. Reportar el `status` crudo de `runtime.integration_actions`; no
@@ -102,7 +95,7 @@ Reglas que ninguna reference relaja:
   `apply_status_transition` (`approve` / `request_changes` + `reason`), releer y reportar.
 - **Crear o editar un diseño, plantilla o componente:** confirmar el brief/template de entrada,
   elegir la dimensión según el `write_contract` de `list_brand_center_dimensions`, leer la spec y
-  los contratos, componer el documento, resolver y ejecutar el validador, subir media por staged
+  los contratos, componer el documento, llamar a `design_document_validate`, subir media por staged
   upload, hacer upsert, verificar con `get_brand_center_item_detail` y entregar el handoff. Al
   editar, pasar la revisión vigente (`expected_document_revision`). Declarar la validación visual
   pendiente hasta contar con un render real o la inspección del usuario.
@@ -141,7 +134,7 @@ Reglas que ninguna reference relaja:
 
 - [ ] El flag de capacidad (`can_edit` / `can_manage_*`) autorizaba la operación.
 - [ ] La reference del dominio se leyó y el payload respeta su contrato.
-- [ ] Diseño: existía brief/template, el validador se resolvió desde el plugin, corrió con 0 errores
+- [ ] Diseño: existía un brief o una plantilla y `design_document_validate` devolvió `valid: true`
       y el upsert usó su `upsert_arguments`; no se afirmó calidad visual sin inspección.
 - [ ] Ads: `dry_run` fue explícito y tuvo confirmación; el cambio real tuvo confirmación adicional y
       se reportó el estado crudo; una acción despachada se siguió hasta estado terminal.
