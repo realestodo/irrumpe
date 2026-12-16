@@ -60,15 +60,31 @@ Componer solo desde uno de estos insumos: un brief explícito aprobado por el us
 el contenido, la jerarquía y las restricciones visuales. Si falta una decisión que cambia el
 concepto o el sistema visual, pedirla; esta skill no origina dirección creativa autónoma.
 
-Consulta `list_brand_center_dimensions` para obtener el contrato de escritura. Pasa a
-`design_document_validate` los mismos argumentos planos que usarás para guardar, incluidos
+Consulta `list_brand_center_dimensions` para obtener el contrato de escritura. Al editar, conserva
+las capas, los estilos y el orden que quedan fuera del encargo. Termina la subida de los archivos
+y sustituye las referencias provisionales antes de validar.
+
+Antes de añadir aislamiento o degradados elípticos, comprueba que el esquema publicado de
+`design_document_validate` o `brand_center_item_upsert` permite ese campo en el tipo de capa
+elegido. En `typed_payload.design_document` busca las condiciones sobre el tipo de capa y el
+valor admitido de `compositing` o los ejes de `fillSpec.radiusScale`. Los componentes usan el
+mismo formato. Un validador antiguo puede aceptar campos que el editor ignora. Si el soporte
+es incierto, conserva los valores existentes y evita introducir el efecto. Informa la limitación
+si afecta el resultado pedido.
+
+Pasa a `design_document_validate` los mismos argumentos planos que usarás para guardar, incluidos
 `brand_id`, `dimension_key`, `title` y `typed_payload`. Diseño y plantilla llevan
 `typed_payload.design_document`. Para componentes incluye `component_document`, `root_layer_id`
 (el ID de un frame de la primera página), `snapshot_hash` (identificador de esta versión) y
 `duration_seconds` (duración positiva). Conserva los campos opcionales de la operación.
 
 Corrige los errores en las rutas indicadas y vuelve a validar. Revisa las advertencias de tipografía,
-medios y composición. Con `valid: true`, pasa `upsert_arguments` sin cambios a
+medios y composición. El render genera un PNG en una URL pública incluso en modo `inline`.
+Comprueba que el encargo permite exponer la pieza en ese enlace. Si corresponde y el render
+está autorizado, revisa las páginas modificadas
+antes de guardar con `design_page_render` en modo `inline`, con `brand_id`, `design_document`,
+`page_id` y escala 1 o 2. Cualquier edición posterior exige volver a validar.
+Con `valid: true`, pasa `upsert_arguments` sin cambios a
 `brand_center_item_upsert`. El guardado comprueba el documento por su cuenta.
 
 Reglas:
@@ -79,7 +95,8 @@ Reglas:
   `typed_payload.document_revision` que devolvió esa lectura. Sin ese id, un `item_key` existente puede preservar el diseño
   guardado en lugar de reemplazarlo. Sin revisión, el reemplazo se rechaza (`invalid_argument`,
   `field: expected_document_revision`); con una revisión vencida responde `conflict`: relee y
-  reintenta con la revisión nueva.
+  concilia los cambios, vuelve a validar y usa los argumentos actualizados. Si hay cambios
+  incompatibles en una capa, consulta antes de sobrescribirlos.
 - **Documento inválido = no se sube.** Si la herramienta reporta errores, corrige el documento antes
   de intentar el upsert. Revisa también las advertencias (`media://` sin resolver, datos de chart no
   positivos, fuentes sin stack de fallback).
@@ -90,8 +107,8 @@ Reglas:
   se pisan (`LAYOUT_TEXT_OVERLAP`, con alturas estimadas) y texto de bajo contraste contra el fondo
   sólido que tiene debajo (`LAYOUT_LOW_CONTRAST`). Son advertencias: corrige cada una o justifícala
   ante el usuario como decisión de diseño (badges rotados y fondos full-bleed ya están exentos).
-- **Gotcha de autoguardado:** si el editor está abierto en ese item, su autoguardado pisa el upsert.
-  Re-sube con el editor cerrado en ese item.
+- **Edición concurrente.** Evita modificar en paralelo una pieza con cambios locales pendientes.
+  Conserva las revisiones para detectar conflictos también cuando el editor está abierto.
 - Handoff al usuario: un diseño o plantilla se abre en
   `https://irrumpe.realestodo.com/brand/<brandId>/designer?item=<itemId>`; un componente, en
   `https://irrumpe.realestodo.com/brand/<brandId>/designer/project/<itemId>`.
@@ -151,10 +168,12 @@ Reglas de seguridad:
 
 ## 7. Verificación posterior
 
-1. `get_brand_center_item_detail` confirma que el `typed_payload` persistió.
-2. Para diseños y plantillas: renderiza una página con `design_page_render` (`mode: "persisted"`,
-   `brand_center_item_id`, `page_id`; o un `design_document` en línea con `brand_id`) o pide al
-   usuario abrir el handoff antes de declarar el trabajo listo. Un documento que valida puede verse
-   mal (texto desbordado, fondo equivocado). El modo persistido acepta solo `design` y `template`;
-   para un componente, pide al usuario abrir su handoff.
+1. Relee con `get_brand_center_item_detail` y compara capas, orden, recortes y efectos con el
+   documento que validaste.
+2. En diseños y plantillas, comprueba las páginas modificadas con `design_page_render` en modo
+   `persisted`, con `brand_center_item_id` y `page_id`, cuando el render esté autorizado.
+   Inspecciona el resultado frente al encargo. Revisa en particular el corte de texto, el
+   posible recorte por un ancestro, las intersecciones y los dos ejes del degradado.
+   Para componentes verifica el editor y la inserción en una pieza de prueba autorizada.
+   El modo persistido admite solo `design` y `template`. Si falta inspección visual, declárala pendiente.
 3. Para archivos: la `public_url` debe responder `200` con el `content-type` esperado.

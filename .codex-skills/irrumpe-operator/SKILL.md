@@ -93,12 +93,15 @@ Reglas que ninguna reference relaja:
 - **Aprobar / rechazar:** resolver el estado y las acciones disponibles
   (`get_content_status_options`, `list_workflow_statuses`), transicionar con
   `apply_status_transition` (`approve` / `request_changes` + `reason`), releer y reportar.
-- **Crear o editar un diseño, plantilla o componente:** confirmar el brief/template de entrada,
-  elegir la dimensión según el `write_contract` de `list_brand_center_dimensions`, leer la spec y
-  los contratos, componer el documento, llamar a `design_document_validate`, subir media por staged
-  upload, hacer upsert, verificar con `get_brand_center_item_detail` y entregar el handoff. Al
-  editar, pasar la revisión vigente (`expected_document_revision`). Declarar la validación visual
-  pendiente hasta contar con un render real o la inspección del usuario.
+- **Crear o editar un diseño, plantilla o componente.** Confirmar el encargo, elegir la dimensión
+  según el `write_contract` de `list_brand_center_dimensions` y leer las dos guías de diseño.
+  En una edición, conservar el ID, las capas ajenas al cambio y la revisión leída para
+  `expected_document_revision`. Completar la subida de medios e incorporar sus URL definitivas
+  antes de validar. Comprobar en el esquema de escritura si admite la composición aislada y los
+  degradados elípticos en las capas elegidas. Usar `design_document_validate` con los argumentos
+  planos. Repetir la validación tras cualquier cambio. Guardar con los `upsert_arguments`
+  devueltos, releer con `get_brand_center_item_detail` y verificar el aspecto de cada página
+  modificada según la guía. Declarar pendiente la revisión visual si falta una inspección real.
 - **Cargar / consultar assets:** `search_brand_assets` y los listados por dimensión para leer;
   staged upload + `brand_center_item_upsert` para cargar.
 - **Consultar Pulso:** availability → dashboard (`preset`) → snapshots/timeseries para el detalle.
@@ -119,11 +122,14 @@ Reglas que ninguna reference relaja:
 - 400 `invalid_argument` → corregir sólo el argumento que nombra `field` (ruta con puntos para un
   argumento anidado, p. ej. `typed_payload.snapshot_hash`) y reintentar una vez; no adivinar otros
   argumentos.
-- 409 `content_revision_changed` → releer el documento y reintentar sólo con
-  `expected_content_revision` actualizado; no reutilizar una revisión vencida.
+- 409 `content_revision_changed` (solo documentos libres) → releer el documento y reintentar sólo
+  con `expected_content_revision` actualizado; no reutilizar una revisión vencida. En documentos con
+  formato nunca pases `expected_content_revision`: usa `section_key` + `expected_section_hash`
+  (y ante 409 `section_hash_changed`, relee la sección con `get_document_blocks`).
 - 409 `conflict` al reemplazar un diseño, plantilla o componente → releer con
-  `get_brand_center_item_detail` y reintentar con su `typed_payload.document_revision` como
-  `expected_document_revision`.
+  `get_brand_center_item_detail`, conciliar los cambios y volver a validar con la nueva
+  `typed_payload.document_revision` como `expected_document_revision`. Si dos cambios
+  sobre una misma capa son incompatibles, consultar antes de reemplazarla.
 - 422 `onboarding_incomplete` → mostrar únicamente los campos tipados de `detail.failing` y
   volver al campo indicado; no inferir detalles internos desde el mensaje.
 - 403 → reportar el permiso faltante (guardrail 2), sin rodeos ni rutas alternativas.

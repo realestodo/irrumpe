@@ -97,8 +97,10 @@ markdown visibles.
 
 ### Corrección puntual — `replace_block_text`
 
-Reemplazo de texto de UN bloque existente, guardado por revisión: `body_document_id`, `block_id`,
-`expected_content_revision`, `expected_current_text`, `replacement_text`. Para campos de dominio usa
+Reemplazo de texto de UN bloque existente: `body_document_id`, `block_id`,
+`expected_current_text`, `replacement_text`, guardado por `expected_content_revision` en documentos
+libres (en un documento con formato lleva `section_key` y `expected_section_hash`, y omite
+`expected_content_revision`; igual para `replace_document_block`). Para campos de dominio usa
 primero las tools estructuradas (`content_update`, `task_update`, `project_update`,
 `planning_update`, `update_changelog_report`).
 

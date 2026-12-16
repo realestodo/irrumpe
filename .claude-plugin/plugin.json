@@ -1,7 +1,7 @@
 {
   "name": "irrumpe-os",
   "displayName": "Irrumpe OS",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Conecta el MCP de Irrumpe a Claude Code y carga las guías de operación y onboarding desde el servidor.",
   "author": {
     "name": "Irrumpe",

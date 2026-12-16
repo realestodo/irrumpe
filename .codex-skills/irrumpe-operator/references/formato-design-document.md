@@ -85,13 +85,20 @@ descarta en silencio (capa estática).
 
 Once tipos; cada uno extiende `LayerBase`.
 
-### frame — artboard / contenedor que recorta
+### frame — mesa de trabajo o grupo
 ```ts
-{ type: "frame", width, height, fill: string }
+{ type: "frame", width, height, fill: string, clip?: boolean, compositing?: "isolated" }
 ```
-Recorta a sus hijos (`parentId === frameId`) y es el área de exportación. Puede llevar `fillSpec`
-de imagen (§6) para fondo a sangre con `fit:"cover"`. Cuando el diseño define un color de fondo
-plano, ese `fill` manda por sobre cualquier foto cubridora.
+Con `clip` ausente o verdadero, recorta a sus hijos. Usa `clip: false` en un grupo que admita
+contenido fuera de sus bordes. Sus ancestros todavía pueden recortar. Al exportar un único
+frame seleccionado, su rectángulo determina el área de salida. Para un fondo a sangre usa
+`fillSpec` de imagen con `fit: "cover"`. Si el fondo debe ser plano, deja solo el color de `fill`.
+
+Para atenuar una insignia con figuras superpuestas como una sola pieza, usa
+`compositing: "isolated"` y la `opacity` del frame. Con opacidad 0.5 y dos figuras opacas, la
+intersección se ve al 50 % sobre transparencia. Mantén las figuras editables y con su opacidad
+original. El recorte es independiente de esta decisión. Al editar, conserva el modo existente
+salvo que se haya pedido cambiar la composición.
 
 ### rect
 ```ts
@@ -104,14 +111,17 @@ Una píldora/botón = `rect` + `cornerRadius` alto (≈ height/2) + `stroke` + `
 ```ts
 { type: "ellipse", radiusX, radiusY, fill: string }
 ```
-Un círculo de venn = `ellipse` con `radiusX = radiusY`, `stroke` y `fill` transparente. Centro =
-esquina + radio.
+`x` e `y` son el centro absoluto de la elipse. Al importar una caja, suma la mitad del ancho
+a su izquierda y la mitad del alto a su borde superior. Una caja en (20, 40) de 80 × 30 da
+`x: 60, y: 55, radiusX: 40, radiusY: 15`. La rotación se aplica en torno a ese centro.
+Para un círculo de Venn usa radios iguales, `stroke` y `fill` transparente.
 
 ### text
 ```ts
 {
   type: "text",
   text: string,            // literal, con \n para saltos de línea
+  letterCase?: "uppercase" | "lowercase" | "title" | "sentence" | null,
   fontSize: number,        // px de lienzo
   fill: string,
   width: number,           // ancho de caja
@@ -126,7 +136,10 @@ esquina + radio.
 ```
 La fuente se guarda como stack CSS en `fontFamily`; el editor la resuelve contra sus proveedores
 (system, Google Fonts, self-hosted, kit de Adobe Fonts de la marca — este último rankea primero).
-Konva carece de `text-transform`: las mayúsculas se aplican al literal de `text`.
+Conserva el texto original y los rangos al editar. Usa `letterCase` para cambiar la presentación
+de las mayúsculas sin reescribir el texto. Para decidir los saltos de línea, revisa
+el resultado con la fuente real. Los guiones discrecionales y espacios de ancho cero pegados
+pueden alterar la composición. Evita insertarlos para corregir una línea.
 
 **Familia (`fontFamily`).** Escribe el `stack` exacto que `list_brand_fonts` devuelve para la familia
 elegida (p. ej. `"\"polymath-display\", sans-serif"`). No uses el nombre para mostrar (`family_name`) ni
@@ -240,7 +253,7 @@ LayerStyle = {
 FillSpec =
   | { type: "solid", color }
   | { type: "linear-gradient", angle, stops: { offset: 0..1, color }[] }  // angle CSS: 0=arriba
-  | { type: "radial-gradient", stops: [...] }
+  | { type: "radial-gradient", stops: [...], radiusScale?: { x: number, y: number } }
   | { type: "image", src, fit: "cover" | "contain" | "tile" }
 
 StrokeSpec = { color, width, align: "inside" | "center" | "outside" }
@@ -249,6 +262,22 @@ BlendMode  = "multiply" | "screen" | "overlay" | "darken" | "lighten" | "color-d
            | "color-burn" | "hard-light" | "soft-light" | "difference" | "exclusion"
            | "hue" | "saturation" | "color" | "luminosity"
 ```
+
+### Degradado elíptico editable
+
+Para iluminar horizontalmente una portada, modifica la escala del relleno del fondo sin
+estirar su geometría. Este fragmento de `fillSpec` ilustra la forma del dato. Usa los colores
+aprobados para la pieza.
+
+```json
+{"type":"radial-gradient","stops":[{"offset":0,"color":"#FFFFFF"},{"offset":1,"color":"#000000"}],"radiusScale":{"x":1.2,"y":0.6}}
+```
+
+Aplica `radiusScale` solo a degradados radiales en `frame`, `rect`, `ellipse` y `shape`.
+Ambos factores deben ser finitos y mayores que cero. Se necesitan al menos dos paradas con
+color y posición entre 0 y 1. Omitir la escala conserva el degradado circular. El texto
+admite gradientes circulares o lineales. Para una luz elíptica detrás del texto, usa una
+figura aparte. Si el encargo exige el efecto dentro de los glifos, explica la limitación.
 
 ### Capacidades por tipo de capa
 
@@ -261,11 +290,13 @@ BlendMode  = "multiply" | "screen" | "overlay" | "darken" | "lighten" | "color-d
 | text   | ✓ | ✓ | — | ✓ | — | — | — | 1 | ✓ |
 | image  | — | — | — | ✓ | — | ✓ | — | 1 | ✓ |
 | video  | — | — | — | ✓ | — | ✓ | — | 1 | ✓ |
+| lottie | — | — | — | ✓ | — | ✓ | — | 1 | ✓ |
 | icon   | ✓ | — | — | — | — | — | — | 1 | ✓ |
 | table  | — | — | — | — | — | — | — | 0 | ✓ |
 | chart  | — | — | — | — | — | — | — | 0 | ✓ |
 
-Un campo fuera de capacidad es inerte (el documento valida y el campo se ignora al renderizar).
+Verifica las capacidades del tipo antes de construir cada capa. El guardado rechaza un
+`compositing` fuera de un frame y un `radiusScale` en un tipo de capa o relleno incompatible.
 
 ## 7. Validación — qué exige el editor al cargar
 
